@@ -27,13 +27,39 @@ export const ENVIRONMENT_COMMAND_SPECS: CommandSpec[] = [
       'Commands that take --host also accept any name this list prints, such as --host "this machine" or --host <ssh-target-name> (except `orca host rm`, which takes only the ssh:<target-id> form). A name two hosts share is refused with the exact flag for each.',
       'SSH rows include the detected remote platform after that target has connected (linux, darwin, or win32); disconnected or older targets report platform unknown.',
       'SSH rows also include whether the target is currently connected and its lifecycle status when known.',
-      'Use --include-wsl to contact paired desktops for their WSL hosts and selectors. This leaves stopped distros asleep.',
+      'Use --include-wsl to contact paired Orcas for the hosts they relay: a desktop’s WSL hosts, and the SSH hosts an `orca serve` manages. This leaves stopped distros asleep.',
       'Paired servers show their last reported platform. If it is unknown, run `orca host name --environment <name>` to refresh it.',
       "SSH targets are read from this machine's own Orca runtime, so this lists that machine's targets and not another server's. Run `orca host list` on the other machine to see the targets registered there.",
       '--environment and --pairing-code are rejected rather than ignored: paired servers come from this machine\u2019s pairing store, so a routed answer would describe two machines at once.',
       'To see which of these hosts a project is set up on, run `orca project setups --environment local` for this machine and `orca project setups --environment <id>` for each paired server.'
     ],
     examples: ['orca host list', 'orca host list --json', 'orca host list --include-wsl']
+  },
+  {
+    path: ['host', 'add'],
+    summary: 'Save one SSH host on this Orca host',
+    rootHelp: { section: 'Hosts', summary: 'Save an SSH host' },
+    usage:
+      'orca host add --name <name> --address <[user@]host> [--port <n>] [--identity-file <path>] [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'name', 'address', 'port', 'identity-file'],
+    notes: [
+      'The address may be a Host alias from ~/.ssh/config, whose settings then apply. Authentication uses this machine’s own SSH agent and keys; no password or key is stored.',
+      'Run `orca host connect` next. It installs and starts Orca on the host, which then holds the projects, terminals and agents.'
+    ],
+    examples: ['orca host add --name build --address dev@build.example.com --port 2222']
+  },
+  {
+    path: ['host', 'connect'],
+    summary: 'Connect a saved SSH host and start Orca on it',
+    rootHelp: { section: 'Hosts', summary: 'Connect a saved SSH host' },
+    usage: 'orca host connect --host <name|ssh:target-id> [--json]',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'host'],
+    notes: [
+      'The first connection copies Orca to the host, which can take a few minutes. Later starts of this Orca reconnect it.',
+      'On `orca serve`, nobody can confirm a new host key: the host must already be in ~/.ssh/known_hosts. Paired desktop clients see the connected host and its projects without having its SSH access.',
+      'Add a project with `orca repo add --path <path on the host> --environment <name>`.'
+    ],
+    examples: ['orca host connect --host build']
   },
   {
     path: ['host', 'rm'],

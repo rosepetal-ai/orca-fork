@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -308,6 +309,8 @@ export async function packOrcaServerArtifact({
   const selectionEntry = join(staging, 'out', 'main', `${ORCAD_LOCAL_SERVE_SELECTION_ENTRY}.js`)
   mkdirSync(dirname(selectionEntry), { recursive: true })
   writeFileSync(selectionEntry, selectionEntryScript(standalone))
+  // `orca host connect` installs its SSH hosts from this copy; the running slot is not a template.
+  cpSync(templateDir, join(staging, 'out', 'orcad-template'), { recursive: true })
   const runtimeLine = standalone ? 'runtime standalone-bun' : `node ${NODE_RUNTIME_PIN.version}`
   // A host that failed on one Bun version is never offered it again, so the client must know it.
   const bunVersionLine = bunVersion ? `bun ${bunVersion}\n` : ''

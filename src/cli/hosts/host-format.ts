@@ -1,5 +1,5 @@
 export type HostListEntry = {
-  kind: 'local' | 'ssh' | 'environment' | 'wsl'
+  kind: 'local' | 'ssh' | 'environment' | 'wsl' | 'server-ssh'
   name: string
   id: string
   selector: string
@@ -20,14 +20,15 @@ export function formatHostList(result: {
     local: 'local',
     ssh: 'ssh target',
     environment: 'orca server',
-    wsl: 'wsl host'
+    wsl: 'wsl host',
+    'server-ssh': 'ssh host'
   }
   const rows = result.hosts.map(
     (host) =>
       `${kindLabel[host.kind].padEnd(11)} ${host.name}${host.machineName ? ` (${host.machineName})` : ''}  ${host.platform ?? 'platform unknown'}  ${formatHostConnection(host)}  ->  ${host.selector}`
   )
   const unknown = result.relayedWslUnknown?.length
-    ? [`WSL hosts unknown (not reachable now): ${result.relayedWslUnknown.join(', ')}`]
+    ? [`WSL and SSH hosts unknown (not reachable now): ${result.relayedWslUnknown.join(', ')}`]
     : []
   return [...rows, ...unknown].join('\n')
 }
@@ -43,7 +44,7 @@ export function formatHostName(result: HostNameResult): string {
 }
 
 function formatHostConnection(host: HostListEntry): string {
-  if (host.kind === 'wsl') {
+  if (host.kind === 'wsl' || host.kind === 'server-ssh') {
     // Only the computer it runs on starts a stopped WSL host.
     if (host.state === 'stopped') {
       return 'stopped (start it on that computer)'

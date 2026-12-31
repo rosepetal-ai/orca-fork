@@ -6,7 +6,10 @@ import {
   type ExecutionHostId
 } from '../../execution-host/execution-host'
 import type { ExecutionHostRegistryEntry } from '../../execution-host/execution-host-registry-entry'
-import { parseRelayedWslHostEnvironmentId } from './relayed-wsl-host-id'
+import {
+  isRelayedSshHostEnvironmentId,
+  parseRelayedWslHostEnvironmentId
+} from './relayed-wsl-host-id'
 import { englishTranslate, type CopyTranslate } from '../../i18n/english-translate'
 import type { RelayedWslHostView } from './relayed-wsl-host-view'
 
@@ -195,17 +198,23 @@ export function isRemovedRelayedWslHost(environmentId: string | null): boolean {
   )
 }
 
-/** The distro of a relayed WSL host, listed or not: its id names it too. */
+/** The distro of a relayed WSL host, listed or not: its id names it too. An SSH host's id does not,
+ *  so an unlisted one has only a generic name. */
 export function relayedWslDistroOf(hostId: string | null | undefined): string | null {
   const host = parseExecutionHostId(hostId)
   if (host?.kind !== 'runtime') {
     return null
   }
-  return (
-    views.get(host.environmentId)?.distro ??
-    (parseRelayedWslHostEnvironmentId(host.environmentId)?.hostEnvironmentId.replace(/^wsl:/, '') ||
-      null)
-  )
+  const listed = views.get(host.environmentId)?.distro
+  if (listed !== undefined) {
+    return listed
+  }
+  return isRelayedSshHostEnvironmentId(host.environmentId)
+    ? RELAYED_SSH_HOST_DETAIL
+    : parseRelayedWslHostEnvironmentId(host.environmentId)?.hostEnvironmentId.replace(
+        /^wsl:/,
+        ''
+      ) || null
 }
 
 /** A machine lists a host it stopped idle as not relayable (nothing answers until it wakes), yet
@@ -225,6 +234,7 @@ function relayedWslHostHealth(
 }
 
 export const RELAYED_WSL_HOST_DETAIL = 'WSL host'
+export const RELAYED_SSH_HOST_DETAIL = 'SSH host'
 
 export function formatRelayedWslHostLabel(
   distro: string,
@@ -236,6 +246,21 @@ export function formatRelayedWslHostLabel(
 
 export function formatRelayedWslHostDetail(t: CopyTranslate = englishTranslate): string {
   return t('executionHost.detail.wslHost', 'WSL host')
+}
+
+export function formatRelayedSshHostDetail(t: CopyTranslate = englishTranslate): string {
+  return t('executionHost.detail.sshHost', 'SSH host')
+}
+
+export function formatRelayedSshHostUnreachable(
+  machine: string,
+  t: CopyTranslate = englishTranslate
+): string {
+  return t(
+    'relayedWsl.errors.sshHostUnreachable',
+    '{{machine}} can’t reach this SSH host right now. Check that the host is up and its Orca is up to date.',
+    { machine }
+  )
 }
 
 /** Names each relayed WSL host after its distro and the machine it runs on, which also decides its
@@ -252,7 +277,7 @@ export function annotateRelayedWslHosts(hosts: Map<ExecutionHostId, ExecutionHos
     hosts.set(hostId, {
       ...host,
       label: formatRelayedWslHostLabel(view.distro, pairedName),
-      detail: RELAYED_WSL_HOST_DETAIL,
+      detail: view.ssh ? RELAYED_SSH_HOST_DETAIL : RELAYED_WSL_HOST_DETAIL,
       ...(view.needsUpdate
         ? { health: 'blocked' as const, blockedReason: 'incompatible' as const }
         : { health: relayedWslHostHealth(view, paired?.health) })
@@ -276,7 +301,9 @@ function annotateUnlistedRelayedWslHost(
   hosts.set(host.id, {
     ...host,
     label: formatRelayedWslHostLabel(distro, machine.label),
-    detail: RELAYED_WSL_HOST_DETAIL,
+    detail: isRelayedSshHostEnvironmentId(environmentId)
+      ? RELAYED_SSH_HOST_DETAIL
+      : RELAYED_WSL_HOST_DETAIL,
     ...(isRemovedRelayedWslHost(environmentId) ? { health: 'disconnected' as const } : {})
   })
 }

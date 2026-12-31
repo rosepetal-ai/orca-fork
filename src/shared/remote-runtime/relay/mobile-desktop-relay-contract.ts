@@ -53,6 +53,10 @@ export const MOBILE_RELAY_HOST_ROWS_TOO_LARGE_RUNTIME_CAPABILITY =
 // socket on a desktop that relays may send executionHost; older clients never see or send it.
 export const RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY = 'runtime.client-relay.v1' as const
 
+// Stamped beside it by a headless server that also relays to the SSH hosts it manages, so a client
+// asks a server that is not Windows for its host list.
+export const RUNTIME_CLIENT_RELAY_SSH_RUNTIME_CAPABILITY = 'runtime.client-relay-ssh.v1' as const
+
 /** A desktop relays a phone to a server that mints delegated phone devices; each side advertises. */
 export const MOBILE_RELAY_RUNTIME_CAPABILITIES = [
   DELEGATED_MOBILE_DEVICES_RUNTIME_CAPABILITY,

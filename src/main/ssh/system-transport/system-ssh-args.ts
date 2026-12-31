@@ -1,4 +1,5 @@
 import type { SshTarget } from '#shared/remote-runtime/ssh/ssh-types'
+import { isSshUnattended } from '../host-keys/unattended-ssh'
 import { getControlSocketPath, type SystemSshResolvedConfig } from './ssh-control-socket'
 
 export type SystemSshBuildArgsOptions = {
@@ -35,7 +36,9 @@ export function buildSshArgs(target: SshTarget, options?: SystemSshBuildArgsOpti
   if (options?.configFile) {
     args.push('-F', options.configFile)
   }
-  args.push('-o', options?.gssapiOnly || options?.nonInteractive ? 'BatchMode=yes' : 'BatchMode=no')
+  // Unattended: OpenSSH refuses an unknown host key itself instead of asking a terminal nobody watches.
+  const batch = options?.gssapiOnly || options?.nonInteractive || isSshUnattended()
+  args.push('-o', batch ? 'BatchMode=yes' : 'BatchMode=no')
   if (options?.skipSecurityKeys) {
     args.push('-o', 'SecurityKeyProvider=none')
   }

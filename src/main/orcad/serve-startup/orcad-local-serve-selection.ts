@@ -28,7 +28,6 @@ import {
   copyVerifiedAppImageNodeRuntime,
   type AppImageNodeRuntime
 } from '../../node-runtime/appimage-bundled-node-runtime'
-import { serveProfileHasSshTargets } from '../profile-state/serve-profile-ssh-targets'
 import { errorMessage } from '#shared/errors/error-message'
 
 const NATIVE_PREFLIGHT_TIMEOUT_MS = 30_000
@@ -44,7 +43,6 @@ export type ServeRuntimeSelectionInput = {
   /** Try the AppImage’s pinned Node before downloading. */
   bundledNodeRuntime?: AppImageNodeRuntime | null
   nativePreflight?: (runtime: string, entry: string, userDataPath: string) => Promise<string>
-  profileHasSshTargets?: (userDataPath: string) => boolean
 }
 
 function isServerTarget(value: string): value is ServerTarget {
@@ -64,11 +62,6 @@ export async function selectServeRuntime(
   }
   if (requested && requested !== 'orcad') {
     return electron(`${SERVE_RUNTIME_ENV}=${requested} is neither orcad nor electron`)
-  }
-  // Default to Electron for SSH targets until orcad supports them; explicit orcad selection overrides.
-  const sshReason = requested ? null : profileSshReason(input)
-  if (sshReason) {
-    return electron(sshReason)
   }
   const target = (input.hostTarget ?? (() => nativeSlotName(detectNativeHostAbi())))()
   if (!isServerTarget(target)) {
@@ -125,17 +118,6 @@ export async function selectServeRuntime(
     runtime,
     entry,
     version: readFileSync(join(slotDir, ORCAD_VERSION_FILENAME), 'utf8').trim()
-  }
-}
-
-function profileSshReason(input: ServeRuntimeSelectionInput): string | null {
-  try {
-    return (input.profileHasSshTargets ?? serveProfileHasSshTargets)(input.userDataPath)
-      ? 'this profile has SSH targets, which orcad cannot serve yet'
-      : null
-  } catch (error) {
-    // Unknown/old-schema profiles may contain saved SSH targets; preserve Electron reachability.
-    return `could not tell whether this profile has SSH targets, which orcad cannot serve yet (${errorMessage(error)})`
   }
 }
 

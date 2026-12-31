@@ -8,7 +8,12 @@ export type RelayedWslHostView = {
   pairedName: string
   /** The label the paired machine gives it. */
   label: string
+  /** The WSL distro, or the name its server gives an SSH host (`ssh`). */
   distro: string
+  /** An SSH host its headless server shares, not a WSL distro. */
+  ssh?: true
+  /** An SSH host's OS as its server last verified it; a WSL host is always Linux. */
+  platform?: 'linux' | 'darwin' | 'win32'
   /** Whether the paired machine can relay to it now. */
   relay: MobileRelayHostRelay
   /** Stopped on the paired machine: only that machine starts it, never this client. */

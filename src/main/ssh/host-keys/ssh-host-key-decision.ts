@@ -2,6 +2,7 @@
 import { isEphemeralRuntimeSshOwner } from '#shared/remote-runtime/ssh/managed-orcad-ssh-owner'
 import type { SshTargetOwner } from '#shared/remote-runtime/ssh/ssh-types'
 import type { KnownHostsOutcome } from './ssh-known-hosts'
+import { isSshUnattended } from './unattended-ssh'
 
 /** Prompt is reserved for future UI; current decisions never produce it. */
 type HostKeyAction = 'accept' | 'accept-and-remember' | 'reject' | 'prompt'
@@ -18,9 +19,14 @@ export type HostKeyPolicy =
   | { kind: 'standard' }
   /** Ephemeral VMs rotate keys each launch; accept first contact without accumulating stale trust. */
   | { kind: 'ephemeral' }
+  /** Nobody sees a new key's fingerprint: only known_hosts or an explicit ssh_config choice admits it. */
+  | { kind: 'unattended' }
 
 export function hostKeyPolicyForOwner(owner: SshTargetOwner | undefined): HostKeyPolicy {
-  return isEphemeralRuntimeSshOwner(owner) ? { kind: 'ephemeral' } : { kind: 'standard' }
+  if (isEphemeralRuntimeSshOwner(owner)) {
+    return { kind: 'ephemeral' }
+  }
+  return { kind: isSshUnattended() ? 'unattended' : 'standard' }
 }
 
 type HostKeyDecisionInput = {
@@ -184,6 +190,16 @@ export function decideHostKey(input: HostKeyDecisionInput): HostKeyDecision {
       reason: rejection(
         displayHost,
         'The host is unknown and the system SSH configuration could not be read, so its host key policy cannot be checked.'
+      )
+    }
+  }
+  if (policy.kind === 'unattended' && strict !== 'accept-new' && !LAX_VALUES.has(strict)) {
+    return {
+      action: 'reject',
+      outcome: unknownOutcome,
+      reason: rejection(
+        displayHost,
+        'This server has no entry for the host in known_hosts, and it runs without anyone to confirm a new key. Check the fingerprint with the host’s administrator, then connect once with ssh as the user that runs this server.'
       )
     }
   }

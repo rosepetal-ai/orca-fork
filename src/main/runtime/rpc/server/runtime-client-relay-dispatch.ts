@@ -1,5 +1,8 @@
 import { readTerminalStreamFrameId } from '#shared/terminal/stream/terminal-stream-protocol'
-import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '#shared/remote-runtime/relay/mobile-desktop-relay-contract'
+import {
+  RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY,
+  RUNTIME_CLIENT_RELAY_SSH_RUNTIME_CAPABILITY
+} from '#shared/remote-runtime/relay/mobile-desktop-relay-contract'
 import type { MobileDesktopRelay } from '../../mobile-desktop-relay/mobile-desktop-relay'
 import type { RpcCallerScope } from '../callers/rpc-caller-scope'
 import type { RpcRequest, RpcResponse } from '../core'
@@ -130,6 +133,9 @@ export function runtimeClientRelayCapabilities(
   relay: MobileDesktopRelay | null
 ): readonly string[] {
   return device.scope === 'runtime' && device.parentDeviceId === undefined && socket && relay
-    ? [RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]
+    ? [
+        RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY,
+        ...(relay.sharesSshHosts ? [RUNTIME_CLIENT_RELAY_SSH_RUNTIME_CAPABILITY] : [])
+      ]
     : []
 }

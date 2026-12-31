@@ -2,14 +2,11 @@ import {
   connectInFlight,
   invalidateConnectAttempt,
   testConnectionProbes
-} from '../../ssh/connection/ssh-connect-attempt-registry'
-import {
-  connectionManager,
-  portForwardManager
-} from '../../ssh/application/ssh-application-context'
+} from '../connection/ssh-connect-attempt-registry'
+import { connectionManager, portForwardManager } from './ssh-application-context'
 import { loadedManagedOrcadTunnels } from '../../managed-server/lifecycle/orcad-managed-loaded-state'
-import { pendingSystemSshProxySweeps } from '../../ssh/system-transport/system-ssh-termination'
-import { closeAllPlainSshTerminals } from '../../ssh/plain-ssh-terminal/plain-ssh-terminal-sessions'
+import { pendingSystemSshProxySweeps } from '../system-transport/system-ssh-termination'
+import { closeAllPlainSshTerminals } from '../plain-ssh-terminal/plain-ssh-terminal-sessions'
 
 // One absolute deadline bounds all phases, including connects stuck before their next cancellation checkpoint.
 const SSH_SHUTDOWN_BUDGET_MS = 6_000

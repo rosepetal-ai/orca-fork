@@ -25,7 +25,7 @@ import {
   registerSshTerminalHandlers
 } from '../ipc/ssh/ssh-connect-flow'
 import { submitCredential } from '../ipc/ssh/ssh-passphrase'
-import { beginSshShutdown } from '../ipc/ssh/ssh-shutdown-drain'
+import { beginSshShutdown } from '../ssh/application/ssh-shutdown-drain'
 import { setNodeDistMirrorSettingReader } from '../node-runtime/node-dist-mirror-setting'
 import { stopOrcadAutomationScheduler } from '../orcad/host-runtime/orcad-automations'
 import { installDesktopServerLayouts } from '../startup/runtime-startup/desktop-server-layouts'

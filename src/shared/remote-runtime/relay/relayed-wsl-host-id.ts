@@ -47,9 +47,22 @@ export function relayedWslExecutionHost(target: RelayedWslHostTarget): `runtime:
   return `runtime:${encodeURIComponent(target.hostEnvironmentId)}`
 }
 
-/** A relayed WSL host's OS before its own status arrives: Linux, as only WSL rows mint its id. */
+/** Orca names a WSL host's environment after its distro; an SSH host a server shares has a random id. */
+export function isRelayedSshHostEnvironmentId(environmentId: string | null | undefined): boolean {
+  const target = parseRelayedWslHostEnvironmentId(environmentId)
+  return target !== null && isRelayedSshHostTarget(target)
+}
+
+export function isRelayedSshHostTarget(target: Pick<RelayedWslHostTarget, 'hostEnvironmentId'>) {
+  return !target.hostEnvironmentId.startsWith('wsl')
+}
+
+/** A relayed WSL host's OS before its own status arrives; an SSH host's is unknown until then. */
 export function relayedWslHostPlatform(environmentId: string): 'linux' | null {
-  return parseRelayedWslHostEnvironmentId(environmentId) ? 'linux' : null
+  return parseRelayedWslHostEnvironmentId(environmentId) &&
+    !isRelayedSshHostEnvironmentId(environmentId)
+    ? 'linux'
+    : null
 }
 
 /** Whether this id names a WSL host relayed through one of these machines. */

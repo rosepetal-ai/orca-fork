@@ -79,6 +79,14 @@ describe('the ssh2 host key verifier', () => {
     expect(run({ entries }).accepted).toBe(false)
   })
 
+  it('unattended, takes a new key only when ssh_config says so', () => {
+    const policy = { kind: 'unattended' as const }
+    expect(run({ policy }).accepted).toBe(false)
+    expect(run({ policy, strictHostKeyChecking: 'accept-new' }).accepted).toBe(true)
+    const entries = parseKnownHosts(`example.com ssh-ed25519 ${ED_A}`)
+    expect(run({ policy, entries }).accepted).toBe(true)
+  })
+
   it('rejects a revoked key', () => {
     const entries = parseKnownHosts(`@revoked example.com ssh-ed25519 ${ED_A}`)
     expect(run({ entries }).accepted).toBe(false)

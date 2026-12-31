@@ -20,6 +20,7 @@ import { resolveRemoteConnection } from '../pairing/runtime-remote-pairing'
 import { RuntimeClientError, RuntimeRpcFailureError } from './types'
 import { listEnvironments } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { assertMachineRelays, relayedRefusalForCli } from './relayed-wsl-route'
+import { isRelayedSshHostTarget } from '#shared/remote-runtime/relay/relayed-wsl-host-id'
 import type { RelayedWslRoute } from './relayed-wsl-route-id'
 import { RELAYED_WSL_WAKE_READ_METHOD } from '../../../shared/remote-runtime/relay/relayed-wsl-wake-read'
 
@@ -194,7 +195,7 @@ export class RemoteRuntimeCompatGate {
     let status = await read()
     if (isHostUnreachable(status)) {
       if (args.statusProbe) {
-        return relayedProbeRefusal(status, name)
+        return isRelayedSshHostTarget(route) ? status : relayedProbeRefusal(status, name)
       }
       // The relay judges a link by the request that opens it: a status read is a probe it lets
       // wake a host Orca stopped idle only rarely, while a person's call always may. This command
@@ -283,7 +284,11 @@ export class RemoteRuntimeCompatGate {
       // Status and wake reads reuse these args; only the call itself may wait longer.
       call.method === args.method ? args.responseTimeoutMs : undefined
     )
-    return relayedRefusalForCli(response, { name, runtimeId: machineRuntimeId })
+    return relayedRefusalForCli(response, {
+      name,
+      runtimeId: machineRuntimeId,
+      ssh: isRelayedSshHostTarget(route)
+    })
   }
 
   private async readServerName(selector: string): Promise<string> {

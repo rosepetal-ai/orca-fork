@@ -29,6 +29,8 @@ export type MobileDesktopRelayHostListing = {
   orcadDeployment?: ManagedOrcadDeploymentSummary | null
   /** This desktop's own WSL host's distro; absent for any other server. */
   wslDistro?: string
+  /** An SSH host this headless server manages and shares with its paired desktop/web clients. */
+  sharedSshHost?: true
   pairingRevision: number
   runtimeId: string | null
   /** The desktop's own device id on that server, as pairing recorded it. */
@@ -58,8 +60,10 @@ export type MobileDesktopRelayCallOptions = {
 export type MobileDesktopRelayHosts = {
   /** Last-known server statuses and SSH targets identifying their underlying hosts. */
   list: () => MobileDesktopRelayListing | Promise<MobileDesktopRelayListing>
-  /** Whether the id names one of this desktop's own WSL hosts: the only servers a paired
-   *  desktop/web client is relayed to. Absent means none is. */
+  /** A headless server that relays its paired desktop/web clients to the SSH hosts it manages. */
+  sharesSshHosts?: true
+  /** Whether the id names one of this desktop's own WSL hosts (or, on a headless server, an SSH
+   *  host it manages): the only servers a paired desktop/web client is relayed to. Absent means none is. */
   isOwnWslHost?: (environmentId: string) => Promise<boolean>
   /** Every saved server, a WSL host this desktop has not started too. */
   configuredIds?: () => Promise<readonly string[]>

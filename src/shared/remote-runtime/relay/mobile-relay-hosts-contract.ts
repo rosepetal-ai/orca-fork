@@ -36,7 +36,7 @@ export type MobileRelayHost = {
   managedOverSsh?: true
   /** Recipe VM lifecycle when the server is not answering; older phones fall back to `health`. */
   vmState?: ExecutionHostVmState
-  /** This desktop's own WSL host, by its distro: the only kind a paired desktop/web client reaches. */
+  /** This desktop's own WSL host, by its distro: reached by paired desktop/web clients through it. */
   wsl?: {
     distro: string
     /** Its Orca predates relayed desktop/web clients: they can't open it until it updates. */
@@ -44,6 +44,14 @@ export type MobileRelayHost = {
     /** Orca stopped it idle: a person's own call wakes it, so clients follow it automatically
      *  (streams, bot reads) only once it is awake again. */
     idle?: true
+  }
+  /** An SSH host a headless server manages and shares with its paired desktop/web clients. Never its
+   *  address, user or keys: those stay on the server that connects to it. */
+  ssh?: {
+    name: string
+    platform?: 'linux' | 'darwin' | 'win32'
+    /** Its Orca predates relayed desktop/web clients: they can't open it until it updates. */
+    clientsNeedUpdate?: true
   }
 }
 

@@ -15,6 +15,8 @@ import {
   getPublicSshError,
   getPublicSshState
 } from '../../../hosts/platform-probe/public-ssh-state'
+import type { RpcCallerScope } from '../../callers/rpc-caller-scope'
+import { isSshUnattended } from '../../../../ssh/host-keys/unattended-ssh'
 import type {
   SshTarget as SshTargetRecord,
   SshTargetSummary
@@ -102,6 +104,13 @@ function toSshEditableTarget(target: SshTargetRecord): SshEditableTarget {
   }
 }
 
+/** A headless server's SSH addresses, users and key paths stay with whoever runs its CLI. */
+function assertManagesSshHosts(callerScope: RpcCallerScope | undefined): void {
+  if (isSshUnattended() && callerScope?.kind !== 'owner') {
+    throw new Error('This server’s SSH hosts are managed on the server itself, with `orca host`.')
+  }
+}
+
 export const SSH_METHODS = [
   defineMethod({
     name: 'ssh.getState',
@@ -120,13 +129,17 @@ export const SSH_METHODS = [
     // SSH targets belong to the host that holds them; untargeted calls stay the Mac's own, as on the desktop.
     callers: { phone: 'execution-host', teammate: 'refused' },
     params: SshConnect,
-    handler: async (params) => {
+    handler: async (params, { callerScope }) => {
       try {
         const state = await connectRegisteredSshTarget(params.targetId, {
           automatic: params.automatic === true
         })
         return { state: getPublicSshState(state) }
-      } catch {
+      } catch (error) {
+        // This machine's own CLI needs the cause; it can name hosts and key paths, so clients get the summary.
+        if (callerScope?.kind === 'owner') {
+          throw error
+        }
         const state = getRegisteredSshState(params.targetId)
         throw new Error(getPublicSshError(state?.status ?? 'error'))
       }
@@ -165,9 +178,10 @@ export const SSH_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: null,
-    handler: (): RpcResultByMethod['ssh.listEditableTargets'] => ({
-      targets: listRegisteredSshTargets().map(toSshEditableTarget)
-    })
+    handler: (_params, { callerScope }): RpcResultByMethod['ssh.listEditableTargets'] => {
+      assertManagesSshHosts(callerScope)
+      return { targets: listRegisteredSshTargets().map(toSshEditableTarget) }
+    }
   }),
   defineMethod({
     name: 'ssh.addTarget',
@@ -175,7 +189,8 @@ export const SSH_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: SshTargetAdd,
-    handler: (params): RpcResultByMethod['ssh.addTarget'] => {
+    handler: (params, { callerScope }): RpcResultByMethod['ssh.addTarget'] => {
+      assertManagesSshHosts(callerScope)
       const result = getRegisteredSshTargetMutations().add({
         ...withExplicitRemoteCliControl(params.target),
         source: 'manual'
@@ -192,7 +207,8 @@ export const SSH_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: SshTargetUpdate,
-    handler: (params) => {
+    handler: (params, { callerScope }) => {
+      assertManagesSshHosts(callerScope)
       // Replace semantics clear omitted optional fields, matching SSH settings.
       const updated = getRegisteredSshTargetMutations().update(params.targetId, {
         ...pickSshEditableFields(withExplicitRemoteCliControl(params.target)),
@@ -210,7 +226,8 @@ export const SSH_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: SshTarget,
-    handler: async (params) => {
+    handler: async (params, { callerScope }) => {
+      assertManagesSshHosts(callerScope)
       await getRegisteredSshTargetMutations().remove(params.targetId)
       return { removed: true }
     }
@@ -221,7 +238,8 @@ export const SSH_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: SshBrowseDir,
-    handler: (params): Promise<RpcResultByMethod['ssh.browseDir']> => {
+    handler: (params, { callerScope }): Promise<RpcResultByMethod['ssh.browseDir']> => {
+      assertManagesSshHosts(callerScope)
       const manager = getSshConnectionManager()
       if (!manager) {
         throw new SshTargetManagementUnservedError()

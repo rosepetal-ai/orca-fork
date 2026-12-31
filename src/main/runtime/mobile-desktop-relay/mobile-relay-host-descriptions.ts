@@ -79,24 +79,38 @@ export function describeRelayHostListing(
         ...(getManagedOrcadSshTargetId(identity) ? { managedOverSsh: true as const } : {}),
         ...(identity.wslDistro
           ? { wsl: relayedWslHostOf(identity.wslDistro, answer, identity.idleOnDesktop) }
-          : {})
+          : {}),
+        ...(identity.sharedSshHost ? { ssh: relayedSshHostOf(host.label, answer) } : {})
       }
     ]
   })
 }
 
+function relayedSshHostOf(name: string, answer: RuntimeStatus | null): MobileRelayHost['ssh'] {
+  const platform = answer?.hostPlatform
+  return {
+    name,
+    ...(platform === 'linux' || platform === 'darwin' || platform === 'win32' ? { platform } : {}),
+    ...(predatesRelayedClients(answer) ? { clientsNeedUpdate: true as const } : {})
+  }
+}
+
 // Only a known older host needs an update; an unanswered one is just not reachable yet.
+function predatesRelayedClients(answer: RuntimeStatus | null): boolean {
+  return (
+    answer !== null &&
+    !(answer.capabilities ?? []).includes(DELEGATED_RUNTIME_DEVICES_RUNTIME_CAPABILITY)
+  )
+}
+
 function relayedWslHostOf(
   distro: string,
   answer: RuntimeStatus | null,
   idle: true | undefined
 ): MobileRelayHost['wsl'] {
-  const outdated =
-    answer !== null &&
-    !(answer.capabilities ?? []).includes(DELEGATED_RUNTIME_DEVICES_RUNTIME_CAPABILITY)
   return {
     distro,
-    ...(outdated ? { clientsNeedUpdate: true as const } : {}),
+    ...(predatesRelayedClients(answer) ? { clientsNeedUpdate: true as const } : {}),
     ...(idle ? { idle } : {})
   }
 }
@@ -118,7 +132,8 @@ export function toMobileRelayHost({
   rowChanges,
   managedOverSsh,
   vmState,
-  wsl
+  wsl,
+  ssh
 }: DescribedRelayHost): MobileRelayHost {
   return {
     hostId,
@@ -133,7 +148,8 @@ export function toMobileRelayHost({
     sleepAwareEmptyChats: true,
     ...(managedOverSsh ? { managedOverSsh } : {}),
     ...(vmState ? { vmState } : {}),
-    ...(wsl ? { wsl } : {})
+    ...(wsl ? { wsl } : {}),
+    ...(ssh ? { ssh } : {})
   }
 }
 

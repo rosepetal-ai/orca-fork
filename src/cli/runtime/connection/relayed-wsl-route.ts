@@ -3,6 +3,7 @@
 // `executionHost`. An older machine ignores `executionHost` and would run the call on itself, so
 // every call first reads the machine's own status on the same socket and goes out only if it relays.
 import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '#shared/remote-runtime/relay/mobile-desktop-relay-contract'
+import { formatRelayedSshHostUnreachable } from '#shared/remote-runtime/relay/relayed-wsl-hosts'
 import type { RuntimeRpcResponse } from '#shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { RuntimeStatus } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import { RuntimeClientError } from './types'
@@ -47,7 +48,7 @@ export function isMachineWithoutRelay(error: unknown): boolean {
  *  your computer"); here that computer is the machine, so the refusal names it and how to start it. */
 export function relayedRefusalForCli<TResult>(
   response: RuntimeRpcResponse<TResult>,
-  machine: { name: string; runtimeId: string | null }
+  machine: { name: string; runtimeId: string | null; ssh: boolean }
 ): RuntimeRpcResponse<TResult> {
   if (response.ok || response.error.code !== 'remote_runtime_unavailable') {
     return response
@@ -57,6 +58,8 @@ export function relayedRefusalForCli<TResult>(
     // The WSL host answered itself; its words are already about itself.
     return response
   }
-  const message = `${machine.name} can’t reach this WSL host right now. If it’s stopped, start it in Orca on ${machine.name}, then try again.`
+  const message = machine.ssh
+    ? formatRelayedSshHostUnreachable(machine.name)
+    : `${machine.name} can’t reach this WSL host right now. If it’s stopped, start it in Orca on ${machine.name}, then try again.`
   return { ...response, error: { ...response.error, message } }
 }

@@ -1,7 +1,14 @@
 // A paired machine's own WSL host, reached through that machine: what the machine lists for it,
 // and whether the machine itself is connected, decide whether a launch or terminal can reach it.
-import { parseRelayedWslHostEnvironmentId } from '#shared/remote-runtime/relay/relayed-wsl-host-id'
-import { relayedWslHostsSnapshot } from '#shared/remote-runtime/relay/relayed-wsl-hosts'
+import {
+  isRelayedSshHostEnvironmentId,
+  parseRelayedWslHostEnvironmentId,
+  relayedWslHostPlatform
+} from '#shared/remote-runtime/relay/relayed-wsl-host-id'
+import {
+  formatRelayedSshHostUnreachable,
+  relayedWslHostsSnapshot
+} from '#shared/remote-runtime/relay/relayed-wsl-hosts'
 import type { RelayedWslHostView } from '#shared/remote-runtime/relay/relayed-wsl-host-view'
 import {
   runtimeHostContactForEntry,
@@ -56,6 +63,11 @@ export function relayedWslHostUnavailable(
       { machine }
     )
     return withheld(reason, 'reconnectServer', pending)
+  }
+  if (isRelayedSshHostEnvironmentId(environmentId)) {
+    return view && (view.needsUpdate || view.relay !== 'ready')
+      ? withheld(formatRelayedSshHostUnreachable(machine, translate), 'reconnectServer')
+      : null
   }
   if (view?.needsUpdate) {
     const reason = translate(
@@ -112,12 +124,15 @@ export function relayedWslHostPlatformFact(
   if (!parseRelayedWslHostEnvironmentId(environmentId)) {
     return null
   }
-  // Why: before its relayed status arrives, its id alone says it is a Linux distro.
-  return (
-    relayedWslHostUnavailable(environmentId, statuses) ?? {
-      kind: 'known',
-      platform: status?.hostPlatform ?? 'linux',
-      hostKind: 'runtime'
-    }
-  )
+  const unavailable = relayedWslHostUnavailable(environmentId, statuses)
+  if (unavailable) {
+    return unavailable
+  }
+  // Why: before its relayed status arrives, its id alone says a WSL host is Linux; an SSH host's
+  // server lists its OS.
+  const platform =
+    status?.hostPlatform ??
+    relayedWslHostPlatform(environmentId) ??
+    relayedWslHostsSnapshot().get(environmentId)?.platform
+  return platform ? { kind: 'known', platform, hostKind: 'runtime' } : null
 }

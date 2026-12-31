@@ -71,6 +71,10 @@ export class MobileDesktopRelay {
     )
   }
 
+  get sharesSshHosts(): boolean {
+    return this.options.hosts.sharesSshHosts === true
+  }
+
   dispose(): void {
     this.stopRetirementWatch()
     this.runtimeHosts.dispose()

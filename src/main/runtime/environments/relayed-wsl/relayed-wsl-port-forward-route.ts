@@ -2,6 +2,7 @@
 // channel of the machine's relay socket naming the host, so it dials the guest's loopback, never
 // the machine's. Its forwards are kept under the host's id and live and die with the machine.
 import {
+  isRelayedSshHostTarget,
   parseRelayedWslHostEnvironmentId,
   relayedWslExecutionHost
 } from '#shared/remote-runtime/relay/relayed-wsl-host-id'
@@ -12,7 +13,7 @@ import { relayedWslHostRefusal, subscribeRelayedWslHost } from './relayed-wsl-ho
 /** A relayed tunnel shares its machine's socket with terminals and every other call: a host that
  *  bounds nothing in flight (no connection window) could queue tens of MiB ahead of them. */
 export const RELAYED_WSL_FORWARD_NEEDS_UPDATE =
-  'This WSL host needs an Orca update to forward its ports through another computer.'
+  'This host needs an Orca update to forward its ports through another computer.'
 
 /** The paired machine a relayed WSL host's forwards dial; null for any other host. Throws when the
  *  machine can't relay to it now: an older one would run the forward on itself, on the wrong host. */
@@ -21,7 +22,7 @@ export function relayedWslForwardMachine(environmentId: string): string | null {
   if (!target) {
     return null
   }
-  const refusal = relayedWslHostRefusal(target.pairedEnvironmentId)
+  const refusal = relayedWslHostRefusal(target.pairedEnvironmentId, isRelayedSshHostTarget(target))
   if (refusal) {
     throw new Error(refusal.message)
   }

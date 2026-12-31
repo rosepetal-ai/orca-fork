@@ -32125,7 +32125,9 @@
       "computerNotConnected": "The computer this WSL host runs on isn’t connected. Reconnect to it, then try again.",
       "updateFromHostComputer": "Update this WSL host from Orca on the computer it runs on.",
       "machineCantReach": "{{machine}} can’t reach this WSL host right now. If it’s stopped, start it in Orca on {{machine}}, then try again.",
-      "stillStarting": "The WSL host on {{machine}} is still starting. Try again in a moment."
+      "stillStarting": "The WSL host on {{machine}} is still starting. Try again in a moment.",
+      "sshHostUnreachable": "{{machine}} can’t reach this SSH host right now. Check that the host is up and its Orca is up to date.",
+      "sshServerUnavailable": "The Orca server that manages this SSH host isn’t connected. Reconnect to it, then try again."
     }
   },
   "bots": {
@@ -37367,7 +37369,8 @@
   },
   "executionHost": {
     "detail": {
-      "wslHost": "WSL host"
+      "wslHost": "WSL host",
+      "sshHost": "SSH host"
     }
   },
   "hostCopy": {

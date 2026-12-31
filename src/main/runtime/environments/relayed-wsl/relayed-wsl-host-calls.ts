@@ -2,10 +2,12 @@
 // goes on the machine's own control socket, naming the host in `executionHost`.
 import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '#shared/remote-runtime/relay/mobile-desktop-relay-contract'
 import {
+  isRelayedSshHostTarget,
   parseRelayedWslHostEnvironmentId,
   relayedWslExecutionHost,
   type RelayedWslHostTarget
 } from '#shared/remote-runtime/relay/relayed-wsl-host-id'
+import { formatRelayedSshHostUnreachable } from '#shared/remote-runtime/relay/relayed-wsl-hosts'
 import { getPreferredPairedRuntimeConnection } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import { resolveEnvironment } from '#shared/remote-runtime/host-store/runtime-environment-store'
 import type {
@@ -56,7 +58,9 @@ const DEFAULT_TIMEOUT_MS = 15_000
 /** Why a call to a relayed host may not go out; null when it may. An older paired machine ignores
  *  `executionHost` and would run the call on itself, so a relay it never vouched for is refused. */
 export function relayedWslHostRefusal(
-  pairedEnvironmentId: string
+  pairedEnvironmentId: string,
+  /** An SSH host its server shares, so the words are about that. */
+  ssh = false
 ): RuntimeRpcFailure['error'] | null {
   if (isRuntimeEnvironmentManuallyDisconnected(pairedEnvironmentId)) {
     const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
@@ -78,6 +82,17 @@ export function relayedWslHostRefusal(
   }
   if (isRuntimeHostPairingRefused({ snapshot })) {
     return relayedWslPairingRefusal(snapshot?.blockedReason)
+  }
+  if (ssh) {
+    const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
+    return {
+      code: 'remote_runtime_unavailable',
+      message: translate(
+        'relayedWsl.errors.sshServerUnavailable',
+        'The Orca server that manages this SSH host isn’t connected. Reconnect to it, then try again.'
+      ),
+      data: { requestSent: false }
+    }
   }
   // Only a machine that answered without the relay is too old; one not answering is just offline.
   const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
@@ -171,7 +186,8 @@ export async function callRelayedWslHost<TResult = unknown>(
       }
     }
   }
-  const refusal = relayedWslHostRefusal(target.pairedEnvironmentId)
+  const ssh = isRelayedSshHostTarget(target)
+  const refusal = relayedWslHostRefusal(target.pairedEnvironmentId, ssh)
   if (refusal) {
     return { id: method, ok: false, error: refusal }
   }
@@ -242,7 +258,7 @@ export async function callRelayedWslHost<TResult = unknown>(
     clearRelayedWslHostIdleMark(target)
   }
   noteRelayedWslHostAnswer(target, environment.runtimeId, method, response)
-  return machineRefusalForThisClient(response, environment)
+  return machineRefusalForThisClient(response, environment, ssh)
 }
 
 function isPersonStatusWakeOfIdleHost(target: RelayedWslHostTarget, call: RelayedCall): boolean {
@@ -259,18 +275,21 @@ function isPersonStatusWakeOfIdleHost(target: RelayedWslHostTarget, call: Relaye
  *  computer"); here that computer is the machine, so the refusal names it instead. */
 function machineRefusalForThisClient<TResult>(
   response: RuntimeRpcResponse<TResult>,
-  machine: { name: string; runtimeId?: string | null }
+  machine: { name: string; runtimeId?: string | null },
+  ssh: boolean
 ): RuntimeRpcResponse<TResult> {
   const fromMachine = !response._meta?.runtimeId || response._meta.runtimeId === machine.runtimeId
   if (response.ok || response.error.code !== 'remote_runtime_unavailable' || !fromMachine) {
     return response
   }
   const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
-  const message = translate(
-    'relayedWsl.errors.machineCantReach',
-    '{{machine}} can’t reach this WSL host right now. If it’s stopped, start it in Orca on {{machine}}, then try again.',
-    { machine: machine.name }
-  )
+  const message = ssh
+    ? formatRelayedSshHostUnreachable(machine.name, translate)
+    : translate(
+        'relayedWsl.errors.machineCantReach',
+        '{{machine}} can’t reach this WSL host right now. If it’s stopped, start it in Orca on {{machine}}, then try again.',
+        { machine: machine.name }
+      )
   return { ...response, error: { ...response.error, message } }
 }
 

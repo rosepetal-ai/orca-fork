@@ -448,12 +448,11 @@ export async function activateBackendRuntime(
   // Stop RPC before cleanup can tear down writers and runtime state.
   registerCleanup(() => rpc.stop())
   clearRuntimeMetadataAtStop(runtimeUserDataPath, runtime.parts.host.getRuntimeId())
-  if (host.startDesktopConnections) {
-    await host.startDesktopConnections(runtime, profileStore, connector.lifetime)
-  }
+  await host.startDesktopConnections?.(runtime, profileStore, connector.lifetime)
   if (host.hasSavedTabWindows) {
     runtime.parts.window.windowOwnership.expectInitialRestore()
   }
+  await host.startSshHosts?.({ store: profileStore, runtime, rpc, registerCleanup })
   await timed('rpc', () => startBackendRuntimeRpc(rpc, host.onRuntimeRpcStartFailure))
   // Nothing below may reach a client until a candidate's supervisor has durably committed it.
   const collectHealth = await commitOrcadCandidateWithHealth(

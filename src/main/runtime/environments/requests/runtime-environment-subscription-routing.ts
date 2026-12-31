@@ -68,7 +68,9 @@ export async function subscribeRuntimeEnvironment(
   throwIfSignalAborted(signal)
   // Loaded only for a relayed stream: every other stream keeps this module's import graph as it was.
   const relayed = executionHost ? await import('../relayed-wsl/relayed-wsl-host-calls') : null
-  const refusal = relayed?.relayedWslHostRefusal(environment.id) ?? null
+  const refusal =
+    relayed?.relayedWslHostRefusal(environment.id, !executionHost?.startsWith('runtime:wsl')) ??
+    null
   if (refusal) {
     throw new RemoteRuntimeClientError(refusal.code, refusal.message)
   }

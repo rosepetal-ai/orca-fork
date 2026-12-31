@@ -27,7 +27,12 @@ import { isSshCommandExitError } from '../../ssh/remote-exec/remote-exec-command
 import { wakeStoppedManagedOrcad } from './orcad-managed-wake'
 import { ORCAD_LOCK_FILE_NAME } from '../../orcad/instance-lock/orcad-instance-lock'
 import { errorMessage } from '#shared/errors/error-message'
-import { translateMain } from '../../i18n/main-i18n'
+import { englishTranslate, type CopyTranslate } from '#shared/i18n/english-translate'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
+
+// A headless server speaks English: the desktop's locale catalogs stay out of its bundle.
+const translateMain: CopyTranslate = (...args) =>
+  (getRuntimeDesktopSurface().translateNotification ?? englishTranslate)(...args)
 
 const ReclaimStatusSchema = lazyZodSchema(() =>
   z.enum(['none', 'eligible', 'refused', 'reclaimed'])

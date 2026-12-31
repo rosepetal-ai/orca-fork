@@ -15,11 +15,11 @@ import { assertMachineRelays, isMachineWithoutRelay } from '../runtime/connectio
 export const RELAYED_WSL_LIST_TIMEOUT_MS = 3_000
 
 export type RelayedWslHostListEntry = {
-  kind: 'wsl'
+  kind: 'wsl' | 'server-ssh'
   name: string
   id: string
   selector: string
-  platform: 'linux'
+  platform?: 'linux' | 'darwin' | 'win32'
   server: string
   state: 'ready' | 'idle' | 'stopped' | 'needs-update' | 'unavailable'
 }
@@ -35,7 +35,7 @@ export type RelayedWslListDeps = {
   ) => Promise<RuntimeRpcResponse<TResult>>
 }
 
-/** Only an Orca desktop relays its WSL hosts: a recipe VM or a server Orca deployed (over SSH or into
+/** An Orca desktop relays its WSL hosts and a headless server the SSH hosts it manages: a recipe VM or a server Orca deployed (over SSH or into
  *  WSL) never does, so it is not asked, and its being offline says nothing about WSL hosts. */
 export function couldRelayWslHosts(environment: {
   source?: string
@@ -85,13 +85,18 @@ export async function listRelayedWslHostEntries(
   }
 }
 
+function platformOf(view: RelayedWslHostView): Pick<RelayedWslHostListEntry, 'platform'> {
+  const platform = view.ssh ? view.platform : 'linux'
+  return platform ? { platform } : {}
+}
+
 function toEntry(view: RelayedWslHostView): RelayedWslHostListEntry {
   return {
-    kind: 'wsl',
+    kind: view.ssh ? 'server-ssh' : 'wsl',
     name: `${view.distro} on ${view.pairedName}`,
     id: view.environmentId,
     selector: `--environment ${quoteCliCommandArgument(view.environmentId)}`,
-    platform: 'linux',
+    ...platformOf(view),
     server: view.pairedName,
     // Idle before relay: its machine lists a host it stopped idle as unrelayable (nothing answers
     // until it wakes), yet it sleeps on purpose and a command that names it wakes it.

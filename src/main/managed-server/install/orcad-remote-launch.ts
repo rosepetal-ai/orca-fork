@@ -14,7 +14,11 @@ import {
   type RemoteHostPlatform
 } from '../../ssh/remote-host/ssh-remote-platform'
 import { RELAY_REMOTE_DIR } from './remote-install-root'
-import { ORCAD_WSL_HOST_ENV } from '#shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
+import {
+  ORCAD_SHARED_SSH_HOST_ENV,
+  ORCAD_WSL_HOST_ENV
+} from '#shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
+import { isSshUnattended } from '../../ssh/host-keys/unattended-ssh'
 import {
   assertPosixOrcadHost as assertPosixHost,
   ORCAD_LOG_FILENAME,
@@ -71,6 +75,7 @@ export function orcadManagedLaunchEnv(
   const e2eTimeout = readOrcadE2EIdleTimeoutMs(env)
   return [
     [ORCAD_MANAGED_ACTIVATION_ROOT_ENV, spec.activationRoot],
+    ...(isSshUnattended() ? [[ORCAD_SHARED_SSH_HOST_ENV, '1'] satisfies [string, string]] : []),
     ...(e2eTimeout === null
       ? []
       : [[ORCAD_E2E_IDLE_TIMEOUT_ENV, String(e2eTimeout)] satisfies [string, string]])

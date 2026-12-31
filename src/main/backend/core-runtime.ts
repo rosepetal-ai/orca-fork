@@ -21,6 +21,7 @@ import type { RuntimeAccountServices } from '../runtime/agent-session/environmen
 import type { StatsCollector } from '../stats/collector'
 import type { UsageTelemetryHost } from '../usage/usage-store-host'
 import type { OrcadProfileStateAuthoritySelection } from '../orcad/profile-state/orcad-profile-state-telemetry'
+import type { ServeSshHostsOptions } from './backend-serve-ssh-hosts'
 import { activateBackendServices, type BackendServiceCleanup } from './service-composition'
 import { BackendCoreProfileShutdown } from './core-profile-shutdown'
 
@@ -68,6 +69,7 @@ export type BackendCoreHost = {
     store: Store,
     connectorLifetime: AbortSignal
   ): Promise<void>
+  startSshHosts?(options: ServeSshHostsOptions): Promise<void>
   prepareCliLauncher(): Promise<void>
   prepareSecrets(userDataPath: string): Promise<void>
   prepareFirstRunEducation?(

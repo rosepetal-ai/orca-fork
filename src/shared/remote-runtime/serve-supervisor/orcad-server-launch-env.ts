@@ -4,6 +4,10 @@ import { ORCAD_MANAGED_ACTIVATION_ROOT_ENV } from './orcad-managed-launch-env'
 /** WSL-host launch marker; SSH guests and WSLg retain their original PATH. */
 export const ORCAD_WSL_HOST_ENV = 'ORCA_WSL_ORCAD_HOST'
 
+/** Set on an SSH host's server by the headless server that starts it: that one may relay its paired
+ *  clients here. A desktop never sets it, so a desktop's own SSH hosts accept no relayed client. */
+export const ORCAD_SHARED_SSH_HOST_ENV = 'ORCA_SHARED_SSH_HOST'
+
 /** Desktop-provided registry ID; guests cannot read it themselves. */
 export const ORCAD_WSL_DISTRO_GUID_ENV = 'ORCA_WSL_DISTRO_GUID'
 
@@ -22,6 +26,8 @@ export const ORCAD_SERVER_LAUNCH_ENV_KEYS = [
   // Not a WSL host: no migration capabilities, no /mnt/c refusal, no account-push wait.
   ORCAD_WSL_HOST_ENV,
   ORCAD_WSL_DISTRO_GUID_ENV,
+  // Accepts no relayed clients.
+  ORCAD_SHARED_SSH_HOST_ENV,
   // A user's own orcad must look up its own installed app.
   ORCA_SERVE_APPIMAGE_ENV
 ] as const

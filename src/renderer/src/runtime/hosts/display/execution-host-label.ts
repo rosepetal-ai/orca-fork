@@ -6,7 +6,9 @@ import {
   type ExecutionHostScope
 } from '#shared/execution-host/execution-host'
 import {
+  RELAYED_SSH_HOST_DETAIL,
   RELAYED_WSL_HOST_DETAIL,
+  formatRelayedSshHostDetail,
   formatRelayedWslHostDetail,
   formatRelayedWslHostLabel,
   relayedWslDistroOf
@@ -75,6 +77,9 @@ export function translateExecutionHostDetail(detail: string, t: Translate = tran
   }
   if (detail === RELAYED_WSL_HOST_DETAIL) {
     return formatRelayedWslHostDetail(t)
+  }
+  if (detail === RELAYED_SSH_HOST_DETAIL) {
+    return formatRelayedSshHostDetail(t)
   }
   return detail
 }

@@ -1,5 +1,6 @@
 import {
   formatRelayedWslHostLabel,
+  relayedWslDistroOf,
   relayedWslHostOf
 } from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
 import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
@@ -72,7 +73,7 @@ export function selectExecutionHostDisplayLabel(
         state.runtimeEnvironments,
         relayedTarget.pairedEnvironmentId
       )?.name.trim()
-      const distro = relayedTarget.hostEnvironmentId.replace(/^wsl:/, '')
+      const distro = relayedWslDistroOf(hostId)
       if (distro && machine) {
         return (options.t ?? translate)('hosts.relayedWsl.label', '{{distro}} on {{machine}}', {
           distro,

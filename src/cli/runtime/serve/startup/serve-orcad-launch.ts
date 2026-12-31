@@ -1,6 +1,6 @@
 /** The app selects the local serve runtime; the CLI runs that selection. */
 import type { ChildProcess } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
   ORCAD_VERSION,
@@ -214,6 +214,17 @@ function serveAppImagePath(executable: string): string | undefined {
     : resolveAppImageBuildWatch(executable)?.appImagePath
 }
 
+/** The slot carries no deployment template; the server installs its SSH hosts from the app’s copy. */
+function orcadTemplateEnv(appRoot: string): NodeJS.ProcessEnv {
+  const template = [
+    join(dirname(appRoot), 'orcad-template'),
+    join(appRoot, 'out', 'orcad-template')
+  ].find((candidate) => existsSync(candidate))
+  return template && !process.env.ORCA_ORCAD_TEMPLATE_PATH
+    ? { ORCA_ORCAD_TEMPLATE_PATH: template }
+    : {}
+}
+
 /** Runs an already-selected orcad slot or resolves the local runtime, falling back to Electron. */
 export async function serveSelectedOrcadRuntime(options: {
   executable: string
@@ -244,7 +255,7 @@ export async function serveSelectedOrcadRuntime(options: {
       selection,
       options.args,
       options.userDataPath,
-      appLaunchEnv(),
+      { ...appLaunchEnv(), ...orcadTemplateEnv(options.appRoot) },
       findBundledWebClientRoot(options.appRoot),
       findAppSpeechRecognizerDir(options.appRoot),
       serveAppImagePath(options.executable),
@@ -290,7 +301,7 @@ export async function loadSupervisedOrcadUpdate(options: {
     appRoot: options.appRoot,
     userDataPath: options.userDataPath,
     args: options.args,
-    baseEnv: appLaunchEnv(),
+    baseEnv: { ...appLaunchEnv(), ...orcadTemplateEnv(options.appRoot) },
     webClientRoot: findBundledWebClientRoot(options.appRoot),
     speechRecognizerDir: findAppSpeechRecognizerDir(options.appRoot),
     appImagePath: serveAppImagePath(options.executable),

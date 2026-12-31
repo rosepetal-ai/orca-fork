@@ -4,6 +4,7 @@ import type { RpcRequest } from '../../core'
 import type { RpcCallerScope } from '../../callers/rpc-caller-scope'
 import { OrcaRuntimeService } from '../../../orca-runtime'
 import { SSH_EDITABLE_TARGET_FIELDS } from '#shared/remote-runtime/ssh/ssh-target-management'
+import { setSshUnattended } from '../../../../ssh/host-keys/unattended-ssh'
 import { SSH_METHODS } from './ssh'
 
 const mocks = vi.hoisted(() => ({
@@ -122,5 +123,23 @@ describe('server SSH target management RPC', () => {
     })
     expectNoSecrets(response)
     expect(listedTargetKeys(response).filter((key) => !ALLOWED_VIEW_KEYS.has(key))).toEqual([])
+  })
+
+  it('keeps a headless server’s SSH addresses and key paths from paired clients', async () => {
+    mocks.listRegisteredSshTargets.mockReturnValue([storedTarget])
+    setSshUnattended(true)
+    try {
+      const paired = await dispatch('ssh.listEditableTargets', undefined, {
+        kind: 'runtime-paired',
+        grants: []
+      })
+      expect(paired).toMatchObject({ ok: false })
+      expect(JSON.stringify(paired)).not.toContain('dev.internal')
+      expect(await dispatch('ssh.listEditableTargets', undefined, { kind: 'owner' })).toMatchObject(
+        { ok: true }
+      )
+    } finally {
+      setSshUnattended(false)
+    }
   })
 })

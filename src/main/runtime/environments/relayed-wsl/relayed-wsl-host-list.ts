@@ -5,6 +5,7 @@ import {
   isWslHostRuntimeEnvironment
 } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import { listEnvironments } from '#shared/remote-runtime/host-store/runtime-environment-store'
+import { RUNTIME_CLIENT_RELAY_SSH_RUNTIME_CAPABILITY } from '#shared/remote-runtime/relay/mobile-desktop-relay-contract'
 import { MOBILE_RELAY_HOSTS_LIST_METHOD } from '#shared/remote-runtime/relay/mobile-relay-hosts-contract'
 import type { RelayedWslHostMachine } from '#shared/remote-runtime/relay/relayed-wsl-host-view'
 import { relayedWslHostsFrom } from '#shared/remote-runtime/relay/relayed-wsl-host-rows'
@@ -44,10 +45,12 @@ export async function listRelayedWslHosts(
           ? [Promise.resolve({ pairedEnvironmentId, hosts: null })]
           : []
       }
-      // Only Windows runs WSL. Asking another platform would keep a second socket open to it.
-      const platform =
-        getRuntimeEnvironmentStatusSnapshot(pairedEnvironmentId)?.status?.hostPlatform
-      if (platform && platform !== 'win32') {
+      // Only Windows runs WSL, and only a headless server shares SSH hosts. Asking another machine
+      // would keep a second socket open to it.
+      const status = getRuntimeEnvironmentStatusSnapshot(pairedEnvironmentId)?.status
+      const sharesSshHosts =
+        status?.capabilities?.includes(RUNTIME_CLIENT_RELAY_SSH_RUNTIME_CAPABILITY) === true
+      if (status?.hostPlatform && status.hostPlatform !== 'win32' && !sharesSshHosts) {
         return [Promise.resolve({ pairedEnvironmentId, hosts: [] })]
       }
       return [

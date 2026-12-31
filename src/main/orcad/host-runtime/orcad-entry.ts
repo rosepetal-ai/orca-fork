@@ -22,10 +22,16 @@ export async function startOrcad(options: OrcadOptions = {}): Promise<OrcadHandl
   // Override inherited data roots so CLI-shared Codex homes resolve on this host.
   process.env.ORCA_USER_DATA_PATH = userDataPath
   startOrcadChildProcessHelper()
+  const startedByOrcaServe = process.env[ORCA_SERVE_SUPERVISED_ENV] !== undefined
   return startBackendCore({
     userDataPath,
     supervised: process.env[ORCA_SERVE_SUPERVISED_ENV] === '1',
-    startedByOrcaServe: process.env[ORCA_SERVE_SUPERVISED_ENV] !== undefined,
+    startedByOrcaServe,
+    // A server Orca deployed onto an SSH host manages no SSH hosts itself.
+    startSshHosts: startedByOrcaServe
+      ? async (host) =>
+          (await import('../../backend/backend-serve-ssh-hosts')).startServeSshHosts(host)
+      : undefined,
     options,
     prepareCliLauncher: prepareOrcadCliLauncher,
     prepareSecrets: prepareOrcadSecretStoreAndMigrate,

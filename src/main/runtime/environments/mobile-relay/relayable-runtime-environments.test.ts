@@ -2,7 +2,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { removeTempDirs } from '#shared/testing/remove-temp-dirs.test-support'
 import { encodePairingOffer } from '#shared/remote-runtime/pairing/pairing'
 import {
@@ -22,7 +22,10 @@ import { personWorkspaceKey } from '#shared/workspace/identity/person-workspace-
 import { teammateViewOwner } from '#shared/workspace/identity/teammate-view-owner-name'
 import { setSharedHosts } from '#shared/remote-runtime/pairing/shared-host-keys'
 import { addWslHostEnvironment } from '#shared/remote-runtime/host-store/runtime-environment-wsl-host-store'
+import { addManagedOrcadEnvironment } from '#shared/remote-runtime/host-store/runtime-environment-managed-orcad-store'
+import type { MobileDesktopRelayHosts } from '../../mobile-desktop-relay/mobile-desktop-relay-hosts'
 import { findRelayableEnvironment } from './relayable-runtime-environments'
+import { createSharedSshRelayHosts } from './shared-ssh-relay-hosts'
 
 const hoisted = vi.hoisted(
   (): { wslGateOpen: boolean; wslReach: 'hidden' | 'ready' | 'stopped' | 'unavailable' } => ({
@@ -30,6 +33,11 @@ const hoisted = vi.hoisted(
     wslReach: 'hidden'
   })
 )
+
+const registry = vi.hoisted(() => ({ root: '' }))
+vi.mock('../catalog/runtime-environment-registry-root', () => ({
+  getRuntimeEnvironmentRegistryRoot: () => registry.root
+}))
 
 vi.mock('../../../wsl/host-lifecycle/wsl-host-gate', () => ({
   wslHostsGateOpen: () => hoisted.wslGateOpen
@@ -42,10 +50,10 @@ vi.mock('../../../wsl/host-lifecycle/wsl-host-service-instance', () => ({
   })
 }))
 
-function createPairingCode(seed: string): string {
+function createPairingCode(seed: string, endpoint = `wss://${seed}.example/runtime`): string {
   return encodePairingOffer({
     v: 2,
-    endpoint: `wss://${seed}.example/runtime`,
+    endpoint,
     publicKeyB64: Buffer.alloc(32, seed).toString('base64'),
     deviceToken: `token-${seed}`
   })
@@ -55,8 +63,8 @@ describe('findRelayableEnvironment exact-ID security boundary', () => {
   const tempDirs: string[] = []
   let userDataPath: string
 
+  beforeAll(() => useInlineEnvironmentStoreForCli())
   beforeEach(() => {
-    useInlineEnvironmentStoreForCli()
     clearEnvironmentListCache()
     clearPairedTeammateViews()
     setSharedHosts(null)
@@ -163,5 +171,35 @@ describe('findRelayableEnvironment exact-ID security boundary', () => {
     const visibleWsl = await findRelayableEnvironment(userDataPath, wslEnv.id)
     expect(visibleWsl?.environment.id).toBe(wslEnv.id)
     expect(visibleWsl?.reach).toBe('ready')
+  })
+
+  it('relays a headless server’s clients to the SSH hosts it manages, never to a server it is paired with', async () => {
+    registry.root = userDataPath
+    const managed = await addManagedOrcadEnvironment(userDataPath, {
+      id: 'env-build',
+      name: 'build',
+      pairingCode: createPairingCode('build', 'ws://127.0.0.1:41001'),
+      orcadDeployment: {
+        kind: 'ssh',
+        sshTargetId: 'ssh-build',
+        sshTargetGeneration: 1,
+        remotePort: 7000,
+        localPort: 41001
+      }
+    })
+    const paired = await addEnvironmentFromPairingCode(userDataPath, {
+      name: 'someone-elses',
+      pairingCode: createPairingCode('other')
+    })
+    const resolve = vi.fn(async (environmentId: string) => ({ environmentId }))
+    const list = async () => ({ environments: [managed, paired] })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only these members of the base are read here.
+    const hosts = createSharedSshRelayHosts({ list, resolve } as unknown as MobileDesktopRelayHosts)
+
+    expect((await hosts.list()).environments.map(({ id }) => id)).toEqual([managed.id])
+    expect(await hosts.isOwnWslHost?.(managed.id)).toBe(true)
+    expect(await hosts.isOwnWslHost?.(paired.id)).toBe(false)
+    expect(await hosts.resolve(managed.id)).toEqual({ environmentId: managed.id })
+    expect(await hosts.resolve(paired.id)).toBeNull()
   })
 })
